@@ -97,7 +97,11 @@ The documentation site is built by `site/gen.py` with [Zensical](https://zensica
 
 ## Releasing
 
-Pushing a `v*` tag runs GoReleaser, which builds, signs and publishes the release. The repository needs the `GPG_PRIVATE_KEY` and `PASSPHRASE` secrets. Releases are signed with the key in [`signing-key.asc`](signing-key.asc) (RSA 4096, fingerprint `9C0F 4550 B465 8640 4262  B87E 051F D91A 3514 DDDA`). The Terraform Registry picks up releases once the provider is registered there. The OpenTofu Registry needs a one-time submission to [opentofu/registry](https://github.com/opentofu/registry), with the public signing key.
+Pull requests that change what users get add a line under `## Unreleased` in [`CHANGELOG.md`](CHANGELOG.md), in the section that fits: Security, Added, Changed, Deprecated, Removed or Fixed. CI checks the format with `scripts/release-notes.sh check`.
+
+To release, a pull request renames `## Unreleased` to `## X.Y.Z (YYYY-MM-DD)` and adds a new empty `## Unreleased` above it. Once it is merged and CI passes on `main`, tag the merge commit with an annotated `vX.Y.Z` tag. `scripts/release-notes.sh vX.Y.Z` shows the release notes beforehand: that section and a standard footer with the comparison with the previous release and the signature fingerprint.
+
+Pushing a `v*` tag runs GoReleaser, which builds, signs and publishes the release with those notes. The release stops before building if `CHANGELOG.md` has no section for the version. The repository needs the `GPG_PRIVATE_KEY` and `PASSPHRASE` secrets. Releases are signed with the key in [`signing-key.asc`](signing-key.asc) (RSA 4096, fingerprint `9C0F 4550 B465 8640 4262  B87E 051F D91A 3514 DDDA`). The Terraform Registry picks up releases once the provider is registered there. The OpenTofu Registry needs a one-time submission to [opentofu/registry](https://github.com/opentofu/registry), with the public signing key.
 
 ## License
 
