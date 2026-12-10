@@ -174,7 +174,7 @@ func (r *keyResource) Create(ctx context.Context, req resource.CreateRequest, re
 }
 
 func (r *keyResource) read(ctx context.Context, id string, m *keyModel, state stateSetter, diags diagAppender) bool {
-	key, err := r.client.GetKey(ctx, id, true)
+	key, err := r.client.GetKey(ctx, id, m.SecretAccessKey.IsNull() || m.SecretAccessKey.IsUnknown())
 	if err != nil {
 		if client.IsNotFound(err) {
 			return false

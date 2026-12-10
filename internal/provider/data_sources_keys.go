@@ -244,6 +244,10 @@ func (d *adminTokenDataSource) Read(ctx context.Context, req datasource.ReadRequ
 		token, err = d.client.GetAdminToken(ctx, cfg.ID.ValueString())
 	case !cfg.Name.IsNull():
 		token, err = d.client.SearchAdminToken(ctx, cfg.Name.ValueString())
+		if err == nil && token.Name != cfg.Name.ValueString() {
+			resp.Diagnostics.AddError("Cannot find the admin token", "No admin token is named "+cfg.Name.ValueString()+".")
+			return
+		}
 	default:
 		token, err = d.client.GetCurrentAdminToken(ctx)
 	}

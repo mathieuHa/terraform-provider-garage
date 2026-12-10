@@ -2,7 +2,7 @@
 set -euo pipefail
 
 name="${GARAGE_TEST_CONTAINER:-garage-provider-acctest}"
-image="${GARAGE_IMAGE:-dxflrs/garage:v2.5.0}"
+image="${GARAGE_IMAGE:-dxflrs/garage:v2.5.0@sha256:677e5b758e4425a325b811c425c026bf35a4bf42f7ddbaa773de3f4fd779a5a5}"
 s3_port="${GARAGE_TEST_S3_PORT:-13900}"
 admin_port="${GARAGE_TEST_ADMIN_PORT:-13903}"
 web_port="${GARAGE_TEST_WEB_PORT:-13902}"

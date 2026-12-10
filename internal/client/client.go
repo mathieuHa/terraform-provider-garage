@@ -12,6 +12,8 @@ import (
 	"strings"
 )
 
+const maxResponseSize = 64 << 20
+
 type Client struct {
 	endpoint  string
 	token     string
@@ -23,11 +25,13 @@ func New(endpoint, token, userAgent string, httpClient *http.Client) *Client {
 	if httpClient == nil {
 		httpClient = http.DefaultClient
 	}
+	noRedirect := *httpClient
+	noRedirect.CheckRedirect = func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }
 	return &Client{
 		endpoint:  strings.TrimRight(endpoint, "/"),
 		token:     token,
 		userAgent: userAgent,
-		http:      httpClient,
+		http:      &noRedirect,
 	}
 }
 
@@ -92,11 +96,18 @@ func (c *Client) do(ctx context.Context, method, op string, query url.Values, bo
 	}
 	defer func() { _ = resp.Body.Close() }()
 
-	data, err := io.ReadAll(resp.Body)
+	data, err := io.ReadAll(io.LimitReader(resp.Body, maxResponseSize+1))
 	if err != nil {
 		return fmt.Errorf("garage %s: reading response: %w", op, err)
 	}
+	if len(data) > maxResponseSize {
+		return fmt.Errorf("garage %s: response larger than %d bytes", op, maxResponseSize)
+	}
 
+	if resp.StatusCode >= 300 && resp.StatusCode <= 399 {
+		return fmt.Errorf("garage %s: the admin API answered with a redirect (HTTP %d) to %q, which is not followed so the token is not sent elsewhere: set the endpoint to the final URL",
+			op, resp.StatusCode, resp.Header.Get("Location"))
+	}
 	if resp.StatusCode < 200 || resp.StatusCode > 299 {
 		apiErr := &APIError{Operation: op, Status: resp.StatusCode}
 		if json.Unmarshal(data, apiErr) != nil || apiErr.Message == "" {

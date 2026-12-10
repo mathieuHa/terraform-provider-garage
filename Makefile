@@ -34,14 +34,15 @@ test-guides: testacc-up
 docs:
 	scripts/docs.sh
 
+SITE_IMAGE = python:3.13-slim@sha256:168d3a5d10f2152f8e8d77b6843ac82c22a846cfefeef7afdf9aa630404e82a7
 SITE_RUN = docker run --rm -u "$$(id -u):$$(id -g)" -e HOME=/tmp -v "$(CURDIR):/src" -w /src
 SITE_CMD = pip install -q --user -r site/requirements.txt && export PATH=/tmp/.local/bin:$$PATH && python site/gen.py
 
 site:
-	$(SITE_RUN) python:3.13-slim sh -c '$(SITE_CMD) && zensical build --clean --strict -f site/build/zensical.toml'
+	$(SITE_RUN) $(SITE_IMAGE) sh -c '$(SITE_CMD) && zensical build --clean --strict -f site/build/zensical.toml'
 
 site-serve:
-	$(SITE_RUN) -p 127.0.0.1:8000:8000 python:3.13-slim sh -c '$(SITE_CMD) && zensical serve -a 0.0.0.0:8000 -f site/build/zensical.toml'
+	$(SITE_RUN) -p 127.0.0.1:8000:8000 $(SITE_IMAGE) sh -c '$(SITE_CMD) && zensical serve -a 0.0.0.0:8000 -f site/build/zensical.toml'
 
 fmt:
 	gofmt -w .

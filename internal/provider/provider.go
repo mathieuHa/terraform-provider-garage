@@ -5,10 +5,14 @@ import (
 	"crypto/tls"
 	"crypto/x509"
 	"fmt"
+	"net"
 	"net/http"
+	"net/url"
 	"os"
+	"strings"
 
 	"github.com/hashicorp/terraform-plugin-framework/datasource"
+	"github.com/hashicorp/terraform-plugin-framework/diag"
 	"github.com/hashicorp/terraform-plugin-framework/path"
 	"github.com/hashicorp/terraform-plugin-framework/provider"
 	"github.com/hashicorp/terraform-plugin-framework/provider/schema"
@@ -47,7 +51,7 @@ func (p *garageProvider) Schema(_ context.Context, _ provider.SchemaRequest, res
 		Attributes: map[string]schema.Attribute{
 			"endpoint": schema.StringAttribute{
 				Optional:            true,
-				MarkdownDescription: "URL of the Garage admin API, for example `http://127.0.0.1:3903`. Can also be set with `GARAGE_ENDPOINT`.",
+				MarkdownDescription: "URL of the Garage admin API, for example `http://127.0.0.1:3903`. Use `https://` unless the API is on the local machine: the token is sent with every request. Redirects are not followed. Can also be set with `GARAGE_ENDPOINT`.",
 			},
 			"token": schema.StringAttribute{
 				Optional:            true,
@@ -98,6 +102,10 @@ func (p *garageProvider) Configure(ctx context.Context, req provider.ConfigureRe
 	if resp.Diagnostics.HasError() {
 		return
 	}
+	checkEndpoint(endpoint, &resp.Diagnostics)
+	if resp.Diagnostics.HasError() {
+		return
+	}
 
 	tlsConfig := &tls.Config{MinVersion: tls.VersionTLS12}
 	if caFile != "" {
@@ -118,6 +126,8 @@ func (p *garageProvider) Configure(ctx context.Context, req provider.ConfigureRe
 	}
 	if config.Insecure.ValueBool() {
 		tlsConfig.InsecureSkipVerify = true
+		resp.Diagnostics.AddAttributeWarning(path.Root("insecure"), "TLS certificate verification is disabled",
+			"The provider does not check the certificate of the Garage admin API, so anyone on the network path can impersonate it and read the admin token. Use ca_cert_file instead outside of tests.")
 	}
 
 	transport := http.DefaultTransport.(*http.Transport).Clone()
@@ -151,6 +161,27 @@ func (p *garageProvider) DataSources(_ context.Context) []func() datasource.Data
 		newClusterLayoutDataSource,
 		newNodeDataSource,
 	}
+}
+
+func checkEndpoint(endpoint string, diags *diag.Diagnostics) {
+	u, err := url.Parse(endpoint)
+	if err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" {
+		diags.AddAttributeError(path.Root("endpoint"), "Invalid Garage admin API endpoint",
+			fmt.Sprintf("%q is not an http:// or https:// URL.", endpoint))
+		return
+	}
+	if u.Scheme == "http" && !isLoopback(u.Hostname()) {
+		diags.AddAttributeWarning(path.Root("endpoint"), "Garage admin API endpoint without TLS",
+			fmt.Sprintf("The admin token is sent unencrypted to %s with every request: anyone on the network path can read it. Use https:// for an admin API that is not on this machine.", u.Host))
+	}
+}
+
+func isLoopback(host string) bool {
+	if strings.EqualFold(host, "localhost") {
+		return true
+	}
+	ip := net.ParseIP(host)
+	return ip != nil && ip.IsLoopback()
 }
 
 func stringOrEnv(v types.String, env string) string {
