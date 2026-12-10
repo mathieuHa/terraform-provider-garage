@@ -41,6 +41,6 @@ Imperative admin endpoints are not exposed as resources: connecting nodes, skipp
 ### Optional
 
 - `ca_cert_file` (String) Path to a PEM file with the CA certificates that sign the admin API certificate, added to the system pool. Can also be set with `GARAGE_CA_CERT_FILE`.
-- `endpoint` (String) URL of the Garage admin API, for example `http://127.0.0.1:3903`. Can also be set with `GARAGE_ENDPOINT`.
+- `endpoint` (String) URL of the Garage admin API, for example `http://127.0.0.1:3903`. Use `https://` unless the API is on the local machine: the token is sent with every request. Redirects are not followed. Can also be set with `GARAGE_ENDPOINT`.
 - `insecure` (Boolean) Skip TLS certificate verification. Only for tests.
 - `token` (String, Sensitive) Admin API bearer token: the `admin_token` of the daemon configuration, or a token created with `garage_admin_token`. Can also be set with `GARAGE_TOKEN`.

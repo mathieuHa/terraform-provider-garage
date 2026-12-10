@@ -1,10 +1,12 @@
 package client
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 )
 
@@ -37,6 +39,34 @@ func TestAPIErrorWithoutJSONBody(t *testing.T) {
 	_, err := New(srv.URL, "t", "", nil).ListKeys(context.Background())
 	if err == nil || IsNotFound(err) || err.Error() != "garage ListKeys: HTTP 403: Forbidden" {
 		t.Fatalf("unexpected error %v", err)
+	}
+}
+
+func TestResponseSizeLimit(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		_, _ = w.Write(bytes.Repeat([]byte(" "), maxResponseSize+1))
+	}))
+	defer srv.Close()
+
+	_, err := New(srv.URL, "t", "", nil).ListKeys(context.Background())
+	if err == nil || !strings.Contains(err.Error(), "response larger than") {
+		t.Fatalf("expected a size error, got %v", err)
+	}
+}
+
+func TestRedirectNotFollowed(t *testing.T) {
+	other := httptest.NewServer(http.HandlerFunc(func(_ http.ResponseWriter, r *http.Request) {
+		t.Errorf("redirect followed, token %q sent to another server", r.Header.Get("Authorization"))
+	}))
+	defer other.Close()
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		http.Redirect(w, r, other.URL+r.URL.Path, http.StatusFound)
+	}))
+	defer srv.Close()
+
+	_, err := New(srv.URL, "secret", "", nil).ListKeys(context.Background())
+	if err == nil || !strings.Contains(err.Error(), "redirect (HTTP 302)") {
+		t.Fatalf("expected a redirect error, got %v", err)
 	}
 }
 

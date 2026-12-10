@@ -3,6 +3,7 @@ package provider
 import (
 	"fmt"
 	"os"
+	"regexp"
 	"testing"
 
 	"github.com/hashicorp/terraform-plugin-testing/helper/acctest"
@@ -74,6 +75,14 @@ resource "garage_admin_token" "test" {
 				),
 			},
 			{
+				Config: config(`["GetClusterHealth", "ListBuckets", "ListKeys"]`, "") + `
+data "garage_admin_token" "by_id_prefix" {
+  name = substr(garage_admin_token.test.id, 0, 8)
+}`,
+				ExpectError: regexp.MustCompile(`No admin token is named`),
+			},
+			{
+				Config:                  config(`["GetClusterHealth", "ListBuckets", "ListKeys"]`, ""),
 				ResourceName:            addr,
 				ImportState:             true,
 				ImportStateVerify:       true,
