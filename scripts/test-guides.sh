@@ -38,7 +38,7 @@ export TF_CLI_CONFIG_FILE="$work/cli.rc"
 
 docker rm -f "$bao_name" >/dev/null 2>&1 || true
 docker run -d --name "$bao_name" -p "127.0.0.1:${bao_port}:8200" \
-  -e BAO_DEV_ROOT_TOKEN_ID=guides openbao/openbao:2.7.3 \
+  -e BAO_DEV_ROOT_TOKEN_ID=guides openbao/openbao:2.7.3@sha256:ba4b133eb9586630024e71a617e66f37f29cc3534cdd46a6233e098ceded8dc9 \
   server -dev -dev-listen-address=0.0.0.0:8200 >/dev/null
 export VAULT_ADDR="http://127.0.0.1:${bao_port}" VAULT_TOKEN=guides
 for _ in $(seq 1 30); do
